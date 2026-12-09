@@ -1,0 +1,15 @@
+# Secrets: never commit these. Commit .env.example instead.
+.env
+
+# Go build output
+/bin/
+
+# Python (explainer service, later)
+__pycache__/
+.venv/
+
+# Node (dashboard, later)
+node_modules/
+
+# macOS
+.DS_Store
