@@ -1,0 +1,44 @@
+# CI = Continuous Integration: GitHub runs these checks on every push and pull
+# request, so a broken change gets caught before it lands on main.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      # Download our repo's code onto the CI machine.
+      - uses: actions/checkout@v4
+
+      # Install Go. Reading the version from go.mod keeps CI and your laptop
+      # on the same Go version, so "works on my machine" bugs are rarer.
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      # gofmt -l prints files that need formatting. We fail the build if the
+      # list is not empty (gofmt itself always exits 0, so we check by hand).
+      - name: Check formatting
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "These files need gofmt:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      # vet finds suspicious code the compiler allows (e.g. bad Printf formats).
+      - name: Vet
+        run: go vet ./...
+
+      - name: Build
+        run: go build ./...
+
+      # -race turns on Go's data race detector. It is very useful once we have
+      # goroutines sharing data. It slows tests a bit, which is fine here.
+      - name: Test
+        run: go test -race ./...
