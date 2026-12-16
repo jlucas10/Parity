@@ -46,3 +46,11 @@ A context carries a "please stop" signal (or a deadline) to every function that 
 ## Table-driven tests
 
 One list of cases (input and expected result) and one loop that checks them all. Adding a case is one new row.
+
+## Reconnecting: backoff, jitter, timeouts
+
+**Exponential backoff** doubles the wait after each failed attempt (1s, 2s, 4s...) up to a limit, so we don't hammer a server that is down. **Jitter** adds randomness so many clients don't retry at the same instant. A **read timeout** catches a connection that is silently dead: no error arrives, so we decide that too much silence is an error.
+
+## Goroutine leak
+
+A goroutine that never exits. Start one per connection without stopping it and every reconnect leaves one behind, slowly using more memory. Cancelling a per-connection context prevents it.

@@ -56,6 +56,7 @@ Tested with one token from "AI bubble burst in 2026?".
 - That snapshot had no `epoch`/`seq`. `price_change` entries had both.
 - Subscribing to the Yes token also delivers the mirrored No changes, with the same `seq`.
 - `PONG` is plain text, not JSON.
+- Subscribing to a closed market returns `[]` and then only `PONG`s. The connection stays up.
 
 ## Gap detection
 
