@@ -14,3 +14,23 @@ CI means an automatic robot runs your checks (format, vet, build, tests) on ever
 - `gofmt` formats code in Go's single standard style, so there are no style debates.
 - `go vet` flags code that compiles but is probably wrong.
 - `go test -race` watches for data races: two goroutines touching the same memory at once without coordination. We'll meet these once we use goroutines.
+
+## Order book
+
+The list of everyone waiting to trade. **Bids** are offers to buy, **asks** are offers to sell, and each **price level** has a total size. In a prediction market a price of `0.48` means the market thinks the outcome is about 48% likely.
+
+## Websocket
+
+A normal HTTP request asks once and gets one answer. A websocket stays open so the server can push messages as things happen. A **heartbeat** (`PING`/`PONG`) is a small regular message that shows the connection is still alive.
+
+## Snapshot, updates, and gaps
+
+The server first sends the whole book (**snapshot**), then only what changed. If one update is lost, our copy is silently wrong. A **sequence number** that goes up by 1 lets us notice: seeing 41 then 43 means 42 is missing, so we throw the book away and ask for a new snapshot.
+
+## Normalizing
+
+Converting different inputs into one shared shape (`BookEvent`), so only the edge of the system knows about each exchange's format.
+
+## ADR (Architecture Decision Record)
+
+A short file in `docs/decisions/` saying what we chose, why, and what we still don't know. It helps later, and it is good material for interviews.
