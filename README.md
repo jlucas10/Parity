@@ -8,4 +8,10 @@ See [docs/context.md](docs/context.md) for the architecture, roadmap, and conven
 
 ## Status
 
-Early scaffolding. Next: stream live Polymarket order book updates to the terminal.
+Live Polymarket order book updates print to the terminal. Next: reconnect and order book rebuild.
+
+```sh
+POLYMARKET_ASSET_IDS=<token id> go run ./cmd/ingest-polymarket
+```
+
+Token IDs come from Polymarket's Gamma API (see [the feed notes](docs/decisions/001-polymarket-feed.md)). Stop with Ctrl+C.

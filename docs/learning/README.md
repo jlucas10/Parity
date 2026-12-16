@@ -34,3 +34,15 @@ Converting different inputs into one shared shape (`BookEvent`), so only the edg
 ## ADR (Architecture Decision Record)
 
 A short file in `docs/decisions/` saying what we chose, why, and what we still don't know. It helps later, and it is good material for interviews.
+
+## Goroutines and channels
+
+A **goroutine** is a function that runs alongside the rest of the program (`go doThing()`). A **channel** passes values between goroutines, so they don't need to share variables. The sending side closes a channel; `for x := range ch` then ends. A **buffered** channel holds a few values; when it is full the sender waits, which is called **backpressure**.
+
+## `context.Context` and graceful shutdown
+
+A context carries a "please stop" signal (or a deadline) to every function that receives it. **Graceful shutdown** means reacting to Ctrl+C by finishing tidily instead of being killed mid-step.
+
+## Table-driven tests
+
+One list of cases (input and expected result) and one loop that checks them all. Adding a case is one new row.
