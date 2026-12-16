@@ -5,7 +5,7 @@
 
 ## Context
 
-We need live order book updates from Polymarket. These notes come from the official docs as read on the date above. Nothing here has been checked against the live feed yet.
+We need live order book updates from Polymarket. These notes come from the official docs as read on the date above. Items under "Seen on the live feed" were checked against the real feed the same day; the rest comes from the docs only.
 
 ## Decision
 
@@ -45,8 +45,17 @@ Things that are easy to get wrong:
 `GET https://gamma-api.polymarket.com/markets/keyset?closed=false&limit=20`
 
 - `clobTokenIds` is a **JSON array encoded inside a string**, so it has to be decoded twice.
-- Newer (V2) markets have `clobTokenIds: null` and use `positionIds` instead.
+- The docs say newer (V2) markets have `clobTokenIds: null` and use `positionIds`. Some live markets fill in both, with different values. We have only tested a `clobTokenIds` value on the feed.
 - The docs only show by example that the first ID is YES and the second is NO. Check this against each market's outcomes.
+
+## Seen on the live feed
+
+Tested with one token from "AI bubble burst in 2026?".
+
+- The first snapshot is a JSON **array**; later messages are single objects.
+- That snapshot had no `epoch`/`seq`. `price_change` entries had both.
+- Subscribing to the Yes token also delivers the mirrored No changes, with the same `seq`.
+- `PONG` is plain text, not JSON.
 
 ## Gap detection
 
@@ -63,9 +72,10 @@ Source: <https://docs.polymarket.com/nex/market-feed-sequencing.md>
 
 ## Open questions
 
-1. Does the production `/ws/market` endpoint send `epoch`/`seq`? The docs only show a sandbox URL for them. **Check this by printing raw messages in the next checkpoint.**
-2. The changelog also lists a `/beta/ws/market` endpoint ("v2") with a 24-hour connection limit. The docs don't say which one new clients should use. We start with `/ws/market` and reconnect on any close.
-3. `BookEvent` has `Seq` but no `Epoch`. `Seq` alone can't tell a counter restart from a gap. We need to decide where `epoch` lives before writing the rebuild logic in `internal/book`.
+1. The changelog also lists a `/beta/ws/market` endpoint ("v2") with a 24-hour connection limit. The docs don't say which one new clients should use. We start with `/ws/market`. Reconnecting on close is the next checkpoint.
+2. `BookEvent` has `Seq` but no `Epoch`. `Seq` alone can't tell a counter restart from a gap. We need to decide where `epoch` lives before writing the rebuild logic in `internal/book`.
+3. For V2 markets, which ID does the feed accept: `clobTokenIds` or `positionIds`?
+4. Some markets name outcomes after teams, not Yes/No. The normalizer needs a mapping to `BookEvent.Outcome`.
 
 ## Sources
 

@@ -176,7 +176,7 @@ parity/
 
 - [x] Repo created, Go module initialized
 - [ ] Kalshi account + API key
-- [ ] Polymarket feed connected, live prices printing to the terminal
+- [x] Polymarket feed connected, live prices printing to the terminal
 - [ ] Docker Compose with Redis + TimescaleDB
 
-**Next action:** connect to one exchange's websocket feed and print live order book updates.
+**Next action:** reconnect with backoff, then order book rebuild in `internal/book`.
