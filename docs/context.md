@@ -179,4 +179,4 @@ parity/
 - [x] Polymarket feed connected, live prices printing to the terminal
 - [ ] Docker Compose with Redis + TimescaleDB
 
-**Next action:** reconnect with backoff, then order book rebuild in `internal/book`.
+**Next action:** order book rebuild in `internal/book`.
