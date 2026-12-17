@@ -56,6 +56,7 @@ Tested with one token from "AI bubble burst in 2026?".
 - That snapshot had no `epoch`/`seq`. `price_change` entries had both.
 - Subscribing to the Yes token also delivers the mirrored No changes, with the same `seq`.
 - `PONG` is plain text, not JSON.
+- Our rebuilt best bid and ask matched the feed's `best_bid`/`best_ask` in all 121 updates checked (one liquid market, 3 minutes), with no sequence gaps.
 - Subscribing to a closed market returns `[]` and then only `PONG`s. The connection stays up.
 
 ## Gap detection
@@ -71,12 +72,17 @@ A gap means we missed a message, so our copy of the book is wrong.
 
 Source: <https://docs.polymarket.com/nex/market-feed-sequencing.md>
 
+## How we handle it in code
+
+- `internal/book` holds one book per token and returns "out of sync" on a gap or a new `epoch`.
+- On that error the ingestor drops the connection and reconnects, so every book is rebuilt. Resubscribing only the affected token would be gentler; we can do that if reconnects turn out to be frequent.
+
 ## Open questions
 
 1. The changelog also lists a `/beta/ws/market` endpoint ("v2") with a 24-hour connection limit. The docs don't say which one new clients should use. We start with `/ws/market`. Reconnecting on close is the next checkpoint.
-2. `BookEvent` has `Seq` but no `Epoch`. `Seq` alone can't tell a counter restart from a gap. We need to decide where `epoch` lives before writing the rebuild logic in `internal/book`.
-3. For V2 markets, which ID does the feed accept: `clobTokenIds` or `positionIds`?
-4. Some markets name outcomes after teams, not Yes/No. The normalizer needs a mapping to `BookEvent.Outcome`.
+2. For V2 markets, which ID does the feed accept: `clobTokenIds` or `positionIds`?
+3. Some markets name outcomes after teams, not Yes/No. The normalizer needs a mapping to `BookEvent.Outcome`.
+4. In one 3-minute run the feed sent nothing for 30 seconds, not even `PONG`, and we reconnected. The cause is unknown; a later 3-minute run had no such gap. Count reconnects during the 24-hour run.
 
 ## Sources
 

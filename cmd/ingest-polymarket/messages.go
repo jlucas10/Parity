@@ -35,6 +35,8 @@ type message struct {
 	AssetID string  `json:"asset_id"`
 	Bids    []level `json:"bids"`
 	Asks    []level `json:"asks"`
+	Epoch   string  `json:"epoch"`
+	Seq     int64   `json:"seq"`
 
 	// Filled in for "price_change".
 	PriceChanges []priceChange `json:"price_changes"`

@@ -23,7 +23,11 @@ type BookEvent struct {
 	// update (not the change). 0 means the price level is gone.
 	Size float64
 
-	Seq int64 // exchange sequence number, for gap detection; 0 if none was sent
+	// Seq goes up by 1 per change, so a jump means we missed one. It only
+	// means something within one Epoch: when the exchange's server restarts,
+	// Epoch changes and Seq starts over. Both are empty/0 if none was sent.
+	Epoch string
+	Seq   int64
 
 	// We keep both clocks so we can measure latency: ReceivedTS - ExchangeTS.
 	ExchangeTS time.Time

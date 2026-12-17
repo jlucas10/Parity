@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -35,10 +36,12 @@ func TestBackoff(t *testing.T) {
 func TestRunReconnects(t *testing.T) {
 	tests := []struct {
 		name   string
-		silent bool // true: stay connected but say nothing. false: hang up.
+		silent bool  // true: stay connected but say nothing. false: hang up.
+		reject error // returned by the handler for the first message
 	}{
 		{name: "server hangs up", silent: false},
 		{name: "server goes silent", silent: true},
+		{name: "handler rejects a message", silent: true, reject: errors.New("gap")},
 	}
 
 	for _, tt := range tests {
@@ -74,10 +77,14 @@ func TestRunReconnects(t *testing.T) {
 			defer cancel()
 
 			received := 0
-			f.run(ctx, func([]byte) {
-				received++
-				if received == 2 {
-					cancel()
+			f.run(ctx, func() func([]byte) error {
+				return func([]byte) error {
+					received++
+					if received == 2 {
+						cancel()
+						return nil
+					}
+					return tt.reject
 				}
 			})
 

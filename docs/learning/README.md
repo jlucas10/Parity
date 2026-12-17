@@ -54,3 +54,11 @@ One list of cases (input and expected result) and one loop that checks them all.
 ## Goroutine leak
 
 A goroutine that never exits. Start one per connection without stopping it and every reconnect leaves one behind, slowly using more memory. Cancelling a per-connection context prevents it.
+
+## Maps for an order book
+
+A Go `map` looks up a value by key in one step, so "set the size at price 0.19" is cheap. A map has no order, so finding the best price means checking every level. That is fine for around a hundred levels; a sorted structure is the usual next step if it gets slow.
+
+## Sentinel errors and `errors.Is`
+
+`ErrOutOfSync` is a named error value. Code can add detail by wrapping it with `%w`, and the caller can still ask `errors.Is(err, book.ErrOutOfSync)`.

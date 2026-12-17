@@ -8,7 +8,7 @@ See [docs/context.md](docs/context.md) for the architecture, roadmap, and conven
 
 ## Status
 
-Live Polymarket order book updates print to the terminal. The feed reconnects automatically. Next: order book rebuild.
+Live Polymarket order book updates print to the terminal. The feed keeps an in-memory order book, detects missed updates, and reconnects automatically. Next: Redis and TimescaleDB.
 
 ```sh
 POLYMARKET_ASSET_IDS=<token id> go run ./cmd/ingest-polymarket
