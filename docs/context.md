@@ -178,6 +178,6 @@ parity/
 - [x] Repo created, Go module initialized
 - [ ] Kalshi account + API key
 - [x] Polymarket feed connected, live prices printing to the terminal
-- [ ] Docker Compose with Redis + TimescaleDB
+- [x] Docker Compose with Redis + TimescaleDB
 
-**Next action:** Docker Compose with Redis + TimescaleDB, then publish raw events to Redis Streams.
+**Next action:** the normalizer: read the raw stream, convert to `BookEvent`, and store in TimescaleDB (first migration).

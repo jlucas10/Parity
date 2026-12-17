@@ -8,10 +8,18 @@ See [docs/context.md](docs/context.md) for the architecture, roadmap, and conven
 
 ## Status
 
-Live Polymarket order book updates print to the terminal. The feed keeps an in-memory order book, detects missed updates, and reconnects automatically. Next: Redis and TimescaleDB.
+Live Polymarket order book updates print to the terminal. The feed keeps an in-memory order book, detects missed updates, and reconnects automatically. Raw frames can be published to a Redis stream. Next: the normalizer and TimescaleDB.
 
 ```sh
 POLYMARKET_ASSET_IDS=<token id> go run ./cmd/ingest-polymarket
 ```
 
 Token IDs come from Polymarket's Gamma API (see [the feed notes](docs/decisions/001-polymarket-feed.md)). Stop with Ctrl+C.
+
+To also publish raw frames to Redis, start the local services and set `REDIS_ADDR`:
+
+```sh
+make up
+REDIS_ADDR=localhost:6379 POLYMARKET_ASSET_IDS=<token id> go run ./cmd/ingest-polymarket
+make down   # stops the containers, keeps the data
+```

@@ -62,3 +62,23 @@ A Go `map` looks up a value by key in one step, so "set the size at price 0.19" 
 ## Sentinel errors and `errors.Is`
 
 `ErrOutOfSync` is a named error value. Code can add detail by wrapping it with `%w`, and the caller can still ask `errors.Is(err, book.ErrOutOfSync)`.
+
+## Docker and Docker Compose
+
+Docker runs software in an isolated **container**, so you don't install Redis or a database on your own machine. A **Compose** file describes several containers in one place. A **volume** keeps a container's data after it stops. A **healthcheck** tells Docker when a service is actually ready, not just started. Binding a port to `127.0.0.1` means only your own machine can connect.
+
+## Redis Streams
+
+An append-only log. `XADD` adds an entry (a set of fields) and returns an ID made of a millisecond time and a counter. Readers remember where they stopped, so a service that was down can catch up. `MAXLEN` caps the length. Later we use **consumer groups** to share one stream between several workers.
+
+## Why a message bus between services
+
+The ingestor writes, the normalizer reads, and neither needs the other to be running. This is **decoupling**. The price is one more thing to run and watch.
+
+## Circuit breaker (cooldown)
+
+When something you call is broken, stop calling it for a while instead of trying on every request. Otherwise every request pays for the failure. Check again after the cooldown.
+
+## Interfaces for testing
+
+`publisher` is a small interface that lists only the methods we use. In tests we pass a fake that fails on demand, so we can test outage handling without breaking a real Redis.
