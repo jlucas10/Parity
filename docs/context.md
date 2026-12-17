@@ -180,4 +180,4 @@ parity/
 - [x] Polymarket feed connected, live prices printing to the terminal
 - [x] Docker Compose with Redis + TimescaleDB
 
-**Next action:** the normalizer: read the raw stream, convert to `BookEvent`, and store in TimescaleDB (first migration).
+**Next action:** Kalshi account + API key, then `ingest-kalshi` (same shape as the Polymarket ingestor, publishing to its own raw stream). Then a 24-hour soak run with both feeds.
