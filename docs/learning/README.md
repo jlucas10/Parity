@@ -82,3 +82,31 @@ When something you call is broken, stop calling it for a while instead of trying
 ## Interfaces for testing
 
 `publisher` is a small interface that lists only the methods we use. In tests we pass a fake that fails on demand, so we can test outage handling without breaking a real Redis.
+
+## Consumer groups, pending entries and acknowledgement
+
+A **consumer group** lets Redis track what a service has read. Each entry delivered but not yet acknowledged is **pending**. After a crash the service asks for its pending entries first. **Save first, acknowledge second**: acking first can lose data, saving first can only cause a repeat.
+
+## Delivery guarantees
+
+*At most once* may lose data, *at least once* may repeat it, and *exactly once* is very hard. The usual answer is at-least-once delivery plus **idempotent** writes: doing the same write twice has the same effect as once. Here a unique key and `ON CONFLICT DO NOTHING` do that.
+
+## Poison message
+
+An entry that always fails to process. If you retry it forever, everything behind it is stuck. Log it, count it, and move on (ideally to a "dead letter" stream for later inspection).
+
+## Hypertable and chunks
+
+A hypertable looks like one table but is stored as **chunks**, one per time range. Queries for recent data only touch recent chunks, and old chunks can later be compressed or dropped.
+
+## Migrations
+
+Numbered SQL files that change the database step by step, plus a record of which have been applied. Each runs in a **transaction**: all of it applies or none of it. A change that has been applied is never edited; you add a new migration.
+
+## Connection pool and batching
+
+A **pool** keeps database connections open and lends them out. A **batch** sends many statements in one round trip, which matters when you insert thousands of rows.
+
+## Pure core, thin shell
+
+`entriesToRows` does no I/O, so tests need no Redis or database. The code around it does the reading, writing and acking. Keeping logic separate from I/O is one of the most useful habits in backend code.

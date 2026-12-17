@@ -29,6 +29,11 @@ type BookEvent struct {
 	Epoch string
 	Seq   int64
 
+	// IsSnapshot marks events that come from a full book snapshot. A snapshot
+	// is stored as one event per price level. When replaying history, a
+	// snapshot means "throw the book away and start from this".
+	IsSnapshot bool
+
 	// We keep both clocks so we can measure latency: ReceivedTS - ExchangeTS.
 	ExchangeTS time.Time
 	ReceivedTS time.Time

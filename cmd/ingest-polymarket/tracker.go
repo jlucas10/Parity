@@ -3,10 +3,10 @@ package main
 import (
 	"fmt"
 	"log/slog"
-	"strconv"
 	"time"
 
 	"parity/internal/book"
+	"parity/internal/polymarket"
 	"parity/internal/schema"
 )
 
@@ -36,7 +36,7 @@ func (t *tracker) handle(data []byte) error {
 		return nil
 	}
 
-	msgs, err := parseMessages(data)
+	msgs, err := polymarket.Parse(data)
 	if err != nil {
 		// Do not reconnect for one unreadable message. If it held a book
 		// change, the next seq check will notice the gap.
@@ -45,11 +45,15 @@ func (t *tracker) handle(data []byte) error {
 	}
 
 	for _, msg := range msgs {
+		events, err := msg.Events(received)
+		if err != nil {
+			return err
+		}
 		switch msg.EventType {
 		case "book":
-			err = t.snapshot(msg)
+			t.snapshot(msg, events)
 		case "price_change":
-			err = t.changes(msg, received)
+			err = t.changes(events)
 		}
 		if err != nil {
 			return err
@@ -58,99 +62,41 @@ func (t *tracker) handle(data []byte) error {
 	return nil
 }
 
-func (t *tracker) snapshot(msg message) error {
+func (t *tracker) snapshot(msg polymarket.Message, events []schema.BookEvent) {
 	b, ok := t.books[msg.AssetID]
 	if !ok {
-		return nil // not a token we asked for
+		return // not a token we asked for
 	}
-	bids, err := toLevels(msg.Bids)
-	if err != nil {
-		return fmt.Errorf("bids: %w", err)
-	}
-	asks, err := toLevels(msg.Asks)
-	if err != nil {
-		return fmt.Errorf("asks: %w", err)
+	var bids, asks []book.Level
+	for _, ev := range events {
+		l := book.Level{Price: ev.Price, Size: ev.Size}
+		if ev.Side == "bid" {
+			bids = append(bids, l)
+		} else {
+			asks = append(asks, l)
+		}
 	}
 	b.Snapshot(bids, asks, msg.Epoch, msg.Seq)
 
 	fmt.Printf("BOOK   %s  bids=%d asks=%d  %s\n", short(msg.AssetID), len(bids), len(asks), top(b))
-	return nil
 }
 
-func (t *tracker) changes(msg message, received time.Time) error {
-	for _, c := range msg.PriceChanges {
+func (t *tracker) changes(events []schema.BookEvent) error {
+	for _, ev := range events {
 		// The feed also sends the mirrored change for the market's other
 		// outcome. We only keep books for the tokens we asked for.
-		b, ok := t.books[c.AssetID]
+		b, ok := t.books[ev.MarketID]
 		if !ok {
 			continue
 		}
-		ev, err := toEvent(msg, c, received)
-		if err != nil {
-			return err
-		}
 		if err := b.Apply(ev); err != nil {
-			return fmt.Errorf("token %s: %w", short(c.AssetID), err)
+			return fmt.Errorf("token %s: %w", short(ev.MarketID), err)
 		}
 		fmt.Printf("CHANGE %s  %s %v size=%v  seq=%d  %s  lag=%s\n",
 			short(ev.MarketID), ev.Side, ev.Price, ev.Size, ev.Seq, top(b),
 			ev.ReceivedTS.Sub(ev.ExchangeTS).Round(time.Millisecond))
 	}
 	return nil
-}
-
-// toEvent converts Polymarket's format into our shared BookEvent. Outcome is
-// left empty: the feed does not say which outcome a token is.
-func toEvent(msg message, c priceChange, received time.Time) (schema.BookEvent, error) {
-	sides := map[string]string{"BUY": "bid", "SELL": "ask"}
-	side, ok := sides[c.Side]
-	if !ok {
-		return schema.BookEvent{}, fmt.Errorf("unknown side %q", c.Side)
-	}
-	l, err := toLevel(level{Price: c.Price, Size: c.Size})
-	if err != nil {
-		return schema.BookEvent{}, err
-	}
-	millis, err := strconv.ParseInt(msg.Timestamp, 10, 64)
-	if err != nil {
-		return schema.BookEvent{}, fmt.Errorf("timestamp: %w", err)
-	}
-	return schema.BookEvent{
-		Exchange:   "polymarket",
-		MarketID:   c.AssetID,
-		Side:       side,
-		Price:      l.Price,
-		Size:       l.Size,
-		Epoch:      c.Epoch,
-		Seq:        c.Seq,
-		ExchangeTS: time.UnixMilli(millis),
-		ReceivedTS: received,
-	}, nil
-}
-
-// toLevel converts Polymarket's number strings.
-func toLevel(l level) (book.Level, error) {
-	price, err := strconv.ParseFloat(l.Price, 64)
-	if err != nil {
-		return book.Level{}, fmt.Errorf("price: %w", err)
-	}
-	size, err := strconv.ParseFloat(l.Size, 64)
-	if err != nil {
-		return book.Level{}, fmt.Errorf("size: %w", err)
-	}
-	return book.Level{Price: price, Size: size}, nil
-}
-
-func toLevels(in []level) ([]book.Level, error) {
-	out := make([]book.Level, 0, len(in))
-	for _, l := range in {
-		converted, err := toLevel(l)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, converted)
-	}
-	return out, nil
 }
 
 // top describes the best bid and ask of a book.
