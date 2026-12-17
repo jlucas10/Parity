@@ -5,12 +5,9 @@ package main
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"os"
 	"os/signal"
-	"slices"
-	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -56,76 +53,9 @@ func run() error {
 		stableAfter:  time.Minute,
 	}
 
-	f.run(ctx, func(data []byte) {
-		msgs, err := parseMessages(data)
-		if err != nil {
-			// One bad message should not take down the whole feed.
-			slog.Warn("skipping message", "error", err)
-			return
-		}
-		// A closed or unknown market gets an empty list, then silence. Without
-		// this warning that looks the same as a quiet market.
-		if string(data) == "[]" {
-			slog.Warn("server returned no book: is the market closed or the token ID wrong?")
-		}
-		for _, msg := range msgs {
-			printMessage(msg, assetIDs, time.Now())
-		}
-	})
+	// Each connection gets a new tracker, so no book survives a reconnect.
+	f.run(ctx, func() func([]byte) error { return newTracker(assetIDs).handle })
 
 	slog.Info("shut down cleanly")
 	return nil
-}
-
-// printMessage shows the assets we asked for. The feed also sends the mirrored
-// changes for a market's other outcome, which we leave out here.
-func printMessage(msg message, assetIDs []string, received time.Time) {
-	switch msg.EventType {
-	case "book":
-		fmt.Printf("BOOK   %s  bids=%d asks=%d  best_bid=%s best_ask=%s\n",
-			short(msg.AssetID), len(msg.Bids), len(msg.Asks),
-			best(msg.Bids, true), best(msg.Asks, false))
-	case "price_change":
-		for _, c := range msg.PriceChanges {
-			if !slices.Contains(assetIDs, c.AssetID) {
-				continue
-			}
-			fmt.Printf("CHANGE %s  %-4s price=%s size=%s  seq=%d lag=%s\n",
-				short(c.AssetID), c.Side, c.Price, c.Size, c.Seq, lag(msg.Timestamp, received))
-		}
-	}
-}
-
-// best returns the highest bid or the lowest ask. We search the whole list
-// because the docs don't promise any ordering.
-func best(levels []level, highest bool) string {
-	bestText, bestValue := "-", 0.0
-	for _, l := range levels {
-		v, err := strconv.ParseFloat(l.Price, 64)
-		if err != nil {
-			continue
-		}
-		if bestText == "-" || (highest && v > bestValue) || (!highest && v < bestValue) {
-			bestText, bestValue = l.Price, v
-		}
-	}
-	return bestText
-}
-
-// lag is our receive time minus the exchange's timestamp. It includes any
-// difference between the two computers' clocks, so treat it as approximate.
-func lag(timestampMillis string, received time.Time) string {
-	ms, err := strconv.ParseInt(timestampMillis, 10, 64)
-	if err != nil {
-		return "?"
-	}
-	return received.Sub(time.UnixMilli(ms)).Round(time.Millisecond).String()
-}
-
-// short trims the very long token IDs so lines stay readable.
-func short(id string) string {
-	if len(id) <= 8 {
-		return id
-	}
-	return id[:8]
 }

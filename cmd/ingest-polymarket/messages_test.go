@@ -50,17 +50,3 @@ func TestParseMessages(t *testing.T) {
 		})
 	}
 }
-
-func TestBest(t *testing.T) {
-	levels := []level{{Price: "0.2"}, {Price: "0.5"}, {Price: "0.1"}}
-
-	if got := best(levels, true); got != "0.5" {
-		t.Errorf("highest = %s, want 0.5", got)
-	}
-	if got := best(levels, false); got != "0.1" {
-		t.Errorf("lowest = %s, want 0.1", got)
-	}
-	if got := best(nil, true); got != "-" {
-		t.Errorf("empty = %s, want -", got)
-	}
-}

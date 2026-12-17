@@ -24,13 +24,14 @@ type feed struct {
 	stableAfter  time.Duration // a connection this old resets the wait
 }
 
-// run keeps the feed connected until ctx is cancelled. Every frame received is
-// passed to handle.
-func (f feed) run(ctx context.Context, handle func(data []byte)) {
+// run keeps the feed connected until ctx is cancelled. It calls newHandler for
+// each connection and passes that connection's frames to the handler. If the
+// handler returns an error, run drops the connection and starts over.
+func (f feed) run(ctx context.Context, newHandler func() func(data []byte) error) {
 	attempt := 0
 	for {
 		started := time.Now()
-		err := f.stream(ctx, handle) // blocks for as long as the connection works
+		err := f.stream(ctx, newHandler()) // blocks for as long as the connection works
 		if ctx.Err() != nil {
 			return // we were asked to stop
 		}
@@ -66,7 +67,7 @@ func backoff(attempt int, min, max time.Duration) time.Duration {
 }
 
 // stream handles one connection from dial to failure.
-func (f feed) stream(ctx context.Context, handle func(data []byte)) error {
+func (f feed) stream(ctx context.Context, handle func(data []byte) error) error {
 	// Cancelling on return stops this connection's ping goroutine. Without it,
 	// every reconnect would leave one more goroutine behind (a "leak").
 	ctx, cancel := context.WithCancel(ctx)
@@ -88,7 +89,9 @@ func (f feed) stream(ctx context.Context, handle func(data []byte)) error {
 
 	// This loop ends when readLoop closes the channel.
 	for data := range frames {
-		handle(data)
+		if err := handle(data); err != nil {
+			return err // the deferred cancel stops the other goroutines
+		}
 	}
 	return <-readErr
 }
@@ -131,7 +134,13 @@ func (f feed) readLoop(ctx context.Context, conn *websocket.Conn, out chan<- []b
 		if err != nil {
 			return fmt.Errorf("read: %w", err)
 		}
-		out <- data
+		// Also watch ctx: if stream has stopped receiving and the channel is
+		// full, a plain send would block this goroutine forever.
+		select {
+		case out <- data:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
 	}
 }
 

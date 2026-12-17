@@ -72,6 +72,7 @@ type BookEvent struct {
     Side       string    // "bid" | "ask"
     Price      float64   // normalized to 0.00–1.00 (implied probability)
     Size       float64   // contracts/shares
+    Epoch      string    // exchange server instance; Seq restarts when it changes
     Seq        int64     // exchange sequence number, for gap detection
     ExchangeTS time.Time // exchange timestamp
     ReceivedTS time.Time // our receive time (latency = ReceivedTS - ExchangeTS)
@@ -179,4 +180,4 @@ parity/
 - [x] Polymarket feed connected, live prices printing to the terminal
 - [ ] Docker Compose with Redis + TimescaleDB
 
-**Next action:** order book rebuild in `internal/book`.
+**Next action:** Docker Compose with Redis + TimescaleDB, then publish raw events to Redis Streams.
