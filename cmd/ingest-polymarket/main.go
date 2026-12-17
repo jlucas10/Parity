@@ -5,12 +5,15 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"os"
 	"os/signal"
 	"strings"
 	"syscall"
 	"time"
+
+	"parity/internal/streams"
 )
 
 const (
@@ -53,8 +56,30 @@ func run() error {
 		stableAfter:  time.Minute,
 	}
 
+	// Redis is optional: without REDIS_ADDR we only print.
+	var rawPub *rawPublisher
+	if addr := os.Getenv("REDIS_ADDR"); addr != "" {
+		p := streams.NewPublisher(addr)
+		defer p.Close()
+		// Failing here is deliberate: a wrong address is a setup mistake and
+		// should be loud. (An outage later on is handled differently.)
+		if err := p.Ping(ctx); err != nil {
+			return fmt.Errorf("redis not reachable at %s (is `make up` running?): %w", addr, err)
+		}
+		rawPub = &rawPublisher{pub: p}
+		slog.Info("publishing raw frames", "stream", streams.RawPolymarket, "redis", addr)
+	}
+
 	// Each connection gets a new tracker, so no book survives a reconnect.
-	f.run(ctx, func() func([]byte) error { return newTracker(assetIDs).handle })
+	f.run(ctx, func() func([]byte) error {
+		t := newTracker(assetIDs)
+		return func(data []byte) error {
+			// Publish first: the raw frame is worth keeping even if the book
+			// then tells us we have fallen out of sync.
+			rawPub.publish(ctx, data, time.Now())
+			return t.handle(data)
+		}
+	})
 
 	slog.Info("shut down cleanly")
 	return nil
