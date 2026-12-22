@@ -27,5 +27,5 @@ Heartbeat `PONG` replies are not published.
 ## Known limits
 
 - The drop count is only logged, not exported as a metric yet.
-- The Redis test is skipped where no Redis exists, including in CI. CI should get a Redis service.
+- The Redis test is skipped on a machine without Redis. In CI it fails instead (see the workflow), and CI runs a Redis service.
 - Ports are on `127.0.0.1` only. TimescaleDB uses 5433 because 5432 may already be taken locally.

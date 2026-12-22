@@ -9,8 +9,8 @@ import (
 	"parity/internal/schema"
 )
 
-// Needs the real database (run `make up` first). It is skipped when there is
-// none, so a skipped run proves nothing: CI has no database yet.
+// Needs the real database (run `make up` first). It is skipped on a developer
+// machine when there is none, and fails in CI.
 func TestMigrateAndInsert(t *testing.T) {
 	url := os.Getenv("DATABASE_URL")
 	if url == "" {
@@ -21,7 +21,7 @@ func TestMigrateAndInsert(t *testing.T) {
 
 	s, err := Open(ctx, url)
 	if err != nil {
-		t.Skipf("no database: %v", err)
+		skipOrFail(t, "no database: %v", err)
 	}
 	defer s.Close()
 
@@ -62,4 +62,15 @@ func TestMigrateAndInsert(t *testing.T) {
 	if err != nil || n != 2 || !nullTS {
 		t.Errorf("rows = %d, null timestamp present = %v, err = %v", n, nullTS, err)
 	}
+}
+
+// skipOrFail is for tests that need a service we could not reach. On a
+// developer machine we skip. In CI (GitHub sets CI=true) a missing service is
+// a broken setup, and a skipped test would hide it.
+func skipOrFail(t *testing.T, format string, args ...any) {
+	t.Helper()
+	if os.Getenv("CI") != "" {
+		t.Fatalf(format, args...)
+	}
+	t.Skipf(format, args...)
 }

@@ -10,6 +10,34 @@ on:
 jobs:
   go:
     runs-on: ubuntu-latest
+
+    # Service containers: GitHub starts these next to our job and waits until
+    # their healthchecks pass. They match deploy/docker-compose.yml, so tests
+    # run against the same versions we use locally.
+    services:
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+      timescaledb:
+        image: timescale/timescaledb:2.17.2-pg16
+        env:
+          POSTGRES_USER: parity
+          POSTGRES_PASSWORD: parity
+          POSTGRES_DB: parity
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U parity -d parity"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
     steps:
       # Download our repo's code onto the CI machine.
       - uses: actions/checkout@v4
@@ -40,5 +68,11 @@ jobs:
 
       # -race turns on Go's data race detector. It is very useful once we have
       # goroutines sharing data. It slows tests a bit, which is fine here.
+      # The tests that need Redis or the database read these addresses. GitHub
+      # sets CI=true, and in that case those tests fail instead of skipping
+      # when a service is missing, so CI cannot pass by skipping them.
       - name: Test
+        env:
+          REDIS_ADDR: localhost:6379
+          DATABASE_URL: postgres://parity:parity@localhost:5433/parity?sslmode=disable
         run: go test -race ./...

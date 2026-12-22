@@ -33,4 +33,4 @@ The normalizer was also killed with SIGKILL and restarted mid-run. The kill happ
 - **A dead consumer's pending entries are not taken over by another consumer** (`XAUTOCLAIM`). Fine for one normalizer; needed before running several.
 - **Prices are `double precision`**, matching `float64` in Go. We never add or multiply stored prices without care; revisit if money amounts ever need exactness.
 - Two services migrating at the same instant could collide. Fine with one normalizer.
-- The database and Redis tests are skipped in CI because CI has no services yet.
+- The database and Redis tests need real services. CI starts both as service containers and fails (does not skip) if they are missing.
