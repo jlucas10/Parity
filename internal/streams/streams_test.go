@@ -10,7 +10,7 @@ import (
 )
 
 // This test needs a real Redis (run `make up` first). If there isn't one, it
-// is skipped. Note that a skipped test proves nothing: CI has no Redis yet.
+// is skipped on a developer machine and fails in CI.
 func TestPublishAndRead(t *testing.T) {
 	addr := os.Getenv("REDIS_ADDR")
 	if addr == "" {
@@ -22,7 +22,7 @@ func TestPublishAndRead(t *testing.T) {
 	p := NewPublisher(addr)
 	defer p.Close()
 	if err := p.Ping(ctx); err != nil {
-		t.Skipf("no Redis at %s: %v", addr, err)
+		skipOrFail(t, "no Redis at %s: %v", addr, err)
 	}
 
 	// A throwaway stream name, so the test never touches real data.
@@ -46,4 +46,15 @@ func TestPublishAndRead(t *testing.T) {
 		t.Errorf("data = %v", got)
 	}
 	_ = redis.Nil // keep the import explicit for readers: redis.Nil means "not found"
+}
+
+// skipOrFail is for tests that need a service we could not reach. On a
+// developer machine we skip. In CI (GitHub sets CI=true) a missing service is
+// a broken setup, and a skipped test would hide it.
+func skipOrFail(t *testing.T, format string, args ...any) {
+	t.Helper()
+	if os.Getenv("CI") != "" {
+		t.Fatalf(format, args...)
+	}
+	t.Skipf(format, args...)
 }

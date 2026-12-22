@@ -19,7 +19,7 @@ func TestConsumerGroupFlow(t *testing.T) {
 	p := NewPublisher(addr)
 	defer p.Close()
 	if err := p.Ping(ctx); err != nil {
-		t.Skipf("no Redis at %s: %v", addr, err)
+		skipOrFail(t, "no Redis at %s: %v", addr, err)
 	}
 
 	stream := "test:" + t.Name()
